@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenSky Radar</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/vendor/leaflet.css" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-block">
+          <div class="brand-mark">OS</div>
+          <div>
+            <p class="eyebrow">OpenSky-powered live map</p>
+            <h1>OpenSky Radar</h1>
+          </div>
+        </div>
+
+        <div class="topbar-center">
+          <label class="search-shell" for="flight-search">
+            <span>Search</span>
+            <input
+              id="flight-search"
+              type="search"
+              placeholder="Callsign, ICAO24, country"
+              autocomplete="off"
+            />
+          </label>
+        </div>
+
+        <div class="topbar-status">
+          <div class="status-pill">
+            <span class="status-dot"></span>
+            <span id="connection-label">Connecting to OpenSky</span>
+          </div>
+          <button id="locate-button" class="ghost-button" type="button">Reset View</button>
+        </div>
+      </header>
+
+      <main class="main-stage">
+        <aside class="sidebar sidebar-left">
+          <section class="panel intro-panel">
+            <p class="panel-kicker">Live radar</p>
+            <h2>Track aircraft like a simplified Flightradar-style wall.</h2>
+            <p class="muted">
+              The map updates from OpenSky state vectors. Add API credentials to unlock track
+              playback and archived flight lookups.
+            </p>
+          </section>
+
+          <section class="panel quick-jumps">
+            <div class="panel-heading">
+              <p class="panel-kicker">Quick jumps</p>
+              <span class="small-label">Regional presets</span>
+            </div>
+            <div class="jump-grid" id="jump-grid"></div>
+          </section>
+
+          <section class="panel flight-list-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker">Visible traffic</p>
+                <h3 id="flight-list-title">Flights in view</h3>
+              </div>
+              <span id="visible-count" class="large-stat">0</span>
+            </div>
+            <div id="flight-list" class="flight-list" aria-live="polite"></div>
+          </section>
+        </aside>
+
+        <section class="map-stage">
+          <div id="map-scene">
+            <div id="map"></div>
+          </div>
+          <div class="map-overlay map-overlay-left">
+            <div class="mini-stat">
+              <span class="mini-label">Active aircraft</span>
+              <strong id="aircraft-count">0</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label">Average altitude</span>
+              <strong id="avg-altitude">0 ft</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label">Fastest in view</span>
+              <strong id="fastest-speed">0 kts</strong>
+            </div>
+          </div>
+          <div class="map-overlay map-overlay-right">
+            <div class="map-type-card">
+              <span class="mini-label">Map style</span>
+              <div id="map-style-controls" class="map-style-controls" role="tablist" aria-label="Map style">
+                <button class="map-style-button active" data-style="roadmap" type="button">Map</button>
+                <button class="map-style-button" data-style="satellite" type="button">Satellite</button>
+                <button class="map-style-button" data-style="terrain" type="button">Terrain</button>
+              </div>
+            </div>
+            <div class="mini-stat emphasis">
+              <span class="mini-label">Refresh cadence</span>
+              <strong id="refresh-timer">12s</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label">Map bounds</span>
+              <strong id="bounds-label">Waiting for map</strong>
+            </div>
+          </div>
+          <div class="map-overlay map-overlay-bottom">
+            <div class="tilt-header">
+              <div class="mini-stat emphasis">
+                <span class="mini-label">Immersion</span>
+                <strong id="tilt-label">Tilt 22°</strong>
+              </div>
+              <button id="tilt-reset" class="ghost-button ghost-button-small" type="button">
+                Level
+              </button>
+            </div>
+            <label class="tilt-shell" for="tilt-range">
+              <span class="mini-label">Tilt / altitude depth</span>
+              <input id="tilt-range" type="range" min="0" max="88" step="1" value="22" />
+            </label>
+          </div>
+        </section>
+
+        <aside class="sidebar sidebar-right">
+          <section class="panel inspector-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker">Aircraft inspector</p>
+                <h3 id="selected-title">Nothing selected</h3>
+              </div>
+              <span id="selected-badge" class="badge">Stand by</span>
+            </div>
+
+            <p id="selected-subtitle" class="muted">
+              Select a plane on the map or from the traffic list to inspect its telemetry.
+            </p>
+
+            <div id="selected-stats" class="selected-stats empty-state">
+              Live altitude, speed, heading, and position details will appear here.
+            </div>
+          </section>
+
+          <section class="panel history-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker">Route memory</p>
+                <h3>Track and archived legs</h3>
+              </div>
+              <span id="history-badge" class="badge subtle">Live only</span>
+            </div>
+
+            <div id="track-status" class="notice">
+              Track playback is available when OpenSky credentials are configured locally.
+            </div>
+
+            <div id="history-list" class="history-list empty-state">
+              Pick an aircraft to draw its path and load recent archived flights.
+            </div>
+          </section>
+        </aside>
+      </main>
+
+      <footer class="bottom-strip">
+        <div class="strip-item">
+          <span class="mini-label">Data source</span>
+          <strong>OpenSky Network</strong>
+        </div>
+        <div class="strip-item">
+          <span class="mini-label">Update stamp</span>
+          <strong id="update-stamp">Waiting for first sync</strong>
+        </div>
+        <div class="strip-item">
+          <span class="mini-label">Mode</span>
+          <strong id="mode-label">Anonymous live feed</strong>
+        </div>
+      </footer>
+    </div>
+
+    <script src="/vendor/leaflet.js"></script>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
